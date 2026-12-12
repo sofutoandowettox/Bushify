@@ -1,5 +1,7 @@
 # Bushify 1.8.1
 
+![Иконка Bushify](icon.png)
+
 Minecraft Java 1.21.1 · NeoForge 21.1.267 · Java 21
 
 Для клиента и сервера нужны Farmer’s Delight 1.3.4, Corn Delight 1.2.10 и библиотека Mysterious Mountain Lib 1.3.16 для NeoForge 1.21.1. Nature’s Spirit, Regions Unexplored и Serene Seasons остаются необязательными.
