@@ -4,7 +4,7 @@
 
 Living Landscapes добавляет лесные поляны, горные каскады, английские пастбища и дороги между деревнями.
 
-[Скачать 2.1.0-beta.6](https://github.com/sofutoandowettox/Bushify/releases/tag/v2.1.0-beta.6) · [Совместимость и настройки](CONNECTOR.md)
+[Скачать 2.1.0-beta.6](https://github.com/sofutoandowettox/Living-Landscapes/releases/tag/v2.1.0-beta.6) · [Совместимость и настройки](CONNECTOR.md)
 
 Minecraft Java 1.21.1 · NeoForge 21.1.267 · Java 21
 
