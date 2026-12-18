@@ -15,14 +15,30 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class Countryside extends Feature<NoneFeatureConfiguration> {
     static final TagKey<Biome> FARMS=Habitat.tag("countryside");
     static final ModConfigSpec CONFIG;
-    static final ModConfigSpec.IntValue CHANCE,RELIEF,LEANING,FREQUENCY,FOREST_ARCH_CHANCE,SIZE,DENSITY,MEADOW_DENSITY;
-    static final ModConfigSpec.BooleanValue ARCHES,TUNNELS,TRAILS,WATER,GLADES;
+    static final ModConfigSpec.IntValue CHANCE,ENGLISH,RELIEF,CASCADES,LEANING,FREQUENCY,FOREST_ARCH_CHANCE,SIZE,DENSITY,MEADOW_DENSITY;
+    static final ModConfigSpec.BooleanValue FOREST,AGES,STREAMS,TARNS,CRAGS,ARCHES,TUNNELS,TRAILS,ROADS,BRIDGES,LANES,WALLS,FORAGE,WATER,GLADES,REGIONS,MOSAIC,FARMSITES,STOCK;
     static {
         var b=new ModConfigSpec.Builder();
         CHANCE=b.comment("Chance per 224-block region, on suitable grassland only.").defineInRange("fieldChance",65,0,100);
+        FARMSITES=b.define("englishFarmsteads",true);
+        STOCK=b.define("englishLivestock",true);
+        ENGLISH=b.comment("English district coverage in temperate grasslands. 0 restores the previous field layout.").defineInRange("englishCountryside",44,0,100);
         RELIEF=b.comment("Chance per chunk to seed relief. Nine rolls share one 48x48 area. Zero disables relief and ponds.").defineInRange("reliefChance",14,0,100);
+        MOSAIC=b.define("landscapeMosaic",true);
+        REGIONS=b.define("regionalEcosystems",true);
+        ROADS=b.define("villageRoads",true);
+        BRIDGES=b.define("riverBridges",true);
+        LANES=b.define("countryLanes",true);
+        WALLS=b.define("roadsideWalls",true);
+        FORAGE=b.define("roadsideWildCrops",true);
         TRAILS=b.define("woodlandTrails",true);
+        CASCADES=b.comment("Percent of candidate chunks checked for a spring on a steep slope.").defineInRange("cascadeChance",16,0,100);
+        STREAMS=b.define("mountainStreams",true);
+        TARNS=b.define("hollowLakes",true);
+        CRAGS=b.define("rockOutcrops",true);
         WATER=b.define("pondsAndFalls",true);
+        FOREST=b.define("forestStructure",true);
+        AGES=b.define("treeAgeVariation",true);
         GLADES=b.define("gladesAndSlopes",true);
         LEANING=b.comment("Chance to try a leaning tree per woodland chunk.").defineInRange("leaningTreeChance",16,0,100);
         FREQUENCY=b.comment("Percent of eligible field plans retained. Set 100 for legacy frequency.").defineInRange("fieldFrequencyPercent",30,0,100);
@@ -51,7 +67,7 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
     private static Block crop(int kind,int u,int v,int roll) {
         return switch(kind) {
             case 0 -> roll==0 ? Blocks.POPPY : roll==1 ? Blocks.CORNFLOWER : Bushify.WHEAT.get();
-            case 1 -> Math.floorMod(u,4)==0 ? null:Bushify.CORN.get();
+            case 1 -> !Connector.CORN ? Bushify.WHEAT.get() : Math.floorMod(u,4)==0 ? null:Bushify.CORN.get();
 
             case 3 -> Bushify.RAPESEED.get();
             default -> null;
@@ -101,10 +117,12 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
 
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
         var w=ctx.level();
+        if(Connector.protectedSite(w,ctx.origin())) return false;
         int x0=ctx.origin().getX() & ~15,z0=ctx.origin().getZ() & ~15;
         var plan=new FieldPlan(w.getSeed(),x0,z0,CHANCE.get(),SIZE.get(),FREQUENCY.get());
         int meadowDensity=MEADOW_DENSITY.get();
-        if(!plan.active && meadowDensity==0) return false;
+        var downs=Downs.create(w,x0,z0);
+        if(downs==null && !plan.active && meadowDensity==0) return false;
         FlowerPatches patches=new FlowerPatches(w.getSeed(),x0,z0);
         var chunk=w.getChunk(x0>>4,z0>>4);
         for(var structure:chunk.getAllReferences().keySet())
@@ -113,12 +131,17 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
         // Only the chunk containing the whole arch may inspect or place it.
         int archV=plan.along(x0+8,z0+8);
         int covered=-1;
-        if(plan.active && ARCHES.get() && archV%48==0 && Math.abs(archV)<plan.length) {
+        if(downs==null && plan.active && ARCHES.get() && archV%48==0 && Math.abs(archV)<plan.length) {
             if(TUNNELS.get() && archV==0 && canopy(w,plan,x0,z0,archV,3)) covered=3;
             else if(canopy(w,plan,x0,z0,archV,0)) covered=0;
         }
         boolean changed=covered>=0;
+        if(downs!=null) changed|=downs.details();
         for(int x=x0;x<x0+16;x++) for(int z=z0;z<z0+16;z++) {
+            if(downs!=null && downs.includes(x,z)){
+                changed|=downs.place(x,z,patches);
+                continue;
+            }
             int kind=plan.at(x,z);
 
             int u=plan.lateral(x,z),v=plan.along(x,z);
@@ -134,6 +157,16 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
             } else if(kind>=0 && roll>=density) continue;
             var p=site(w,x,z,wild);
             if(p==null) continue;
+            var region=Ecosystem.at(w.getBiome(p));
+            if(wild && region!=Ecosystem.DEFAULT){
+                if(region==Ecosystem.STEPPE && roll>12) continue;
+                flowers=switch(region){
+                    case STEPPE -> Bushify.FEATHER.get();
+                    case PASTURE -> roll<12?Bushify.CLOVER.get():flowers;
+                    case ALPINE -> roll<12?Bushify.BELL.get():flowers;
+                    default -> flowers;
+                };
+            }
             if(kind==FieldPlan.LANE){
                 if(!w.isEmptyBlock(p)) w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
                 changed |= w.setBlock(p.below(),(roll<15 ? Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState(),2);

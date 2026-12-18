@@ -39,6 +39,7 @@ final class Woodland extends Feature<NoneFeatureConfiguration> {
     static boolean bank(LevelReader w,BlockPos pos) {
         for(Direction side:Direction.Plane.HORIZONTAL) {
             var next=pos.relative(side);
+            if(!Connector.inside(pos,next.getX(),next.getZ())) continue;
             if(w.getFluidState(next.below()).is(FluidTags.WATER)
                     || w.getFluidState(next).is(FluidTags.WATER)) return true;
         }
@@ -53,11 +54,13 @@ final class Woodland extends Feature<NoneFeatureConfiguration> {
     // Work on a short strip at each sample. Do not search entire chunks for trees or water.
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
         var w=ctx.level();
+        if(Connector.protectedSite(w,ctx.origin())) return false;
         var rand=ctx.random();
         var c=ctx.origin();
         boolean alongX=rand.nextBoolean(), changed=false;
         for(int i=-2;i<=2;i++) {
             int x=c.getX()+(alongX?i:0), z=c.getZ()+(alongX?0:i);
+            if(!Connector.inside(c,x,z)) continue;
             int y=w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
             if(y<=w.getMinBuildHeight() || y>=w.getMaxBuildHeight()-8) continue;
             var p=new BlockPos(x,y,z);
@@ -81,7 +84,7 @@ final class Woodland extends Feature<NoneFeatureConfiguration> {
             else {
                 boolean trunk=false;
                 for(Direction side:Direction.Plane.HORIZONTAL)
-                    if(w.getBlockState(p.relative(side)).is(BlockTags.LOGS)) {trunk=true; break;}
+                    if(Connector.inside(p,p.relative(side).getX(),p.relative(side).getZ()) && w.getBlockState(p.relative(side)).is(BlockTags.LOGS)) {trunk=true; break;}
                 if(trunk || (!soil && rand.nextInt(5)==0)) plant=Blocks.MOSS_CARPET;
                 else if(soil && rand.nextInt(16)==0 && w.isEmptyBlock(p.above())) plant=Bushify.FERN.get();
             }

@@ -16,6 +16,7 @@ public final class ForestArch extends Feature<NoneFeatureConfiguration> {
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
         var w=ctx.level();
+        if(Connector.protectedSite(w,ctx.origin())) return false;
         var r=ctx.random();
         if(r.nextInt(100)>=Countryside.FOREST_ARCH_CHANCE.get()) return false;
         int x0=ctx.origin().getX() & ~15, z0=ctx.origin().getZ() & ~15;
@@ -35,6 +36,7 @@ public final class ForestArch extends Feature<NoneFeatureConfiguration> {
     private static boolean tryGap(WorldGenLevel w,RandomSource r,int x,int z,Direction across,int radius) {
         Direction along=across.getClockWise();
         var origin=new BlockPos(x,0,z);
+        if(Countryside.FOREST.get() && ForestStand.open(w.getSeed(),x,z)>.62)return false;
         int low=Integer.MAX_VALUE,top=Integer.MIN_VALUE;
         var roots=new java.util.ArrayList<BlockPos>();
         for(int j=-radius;j<=radius;j++){
@@ -58,6 +60,7 @@ public final class ForestArch extends Feature<NoneFeatureConfiguration> {
         }
         var biome=w.getBiome(origin.atY(top));
         if(!biome.is(Habitat.WOODS) || biome.is(BiomeTags.IS_RIVER)) return false;
+        if(Connector.sample(w,origin.atY(top)).cover()<.26) return false;
         int roof=top+5+r.nextInt(2);
         var wood=new java.util.LinkedHashMap<BlockPos,Direction.Axis>();
         for(var root:roots){

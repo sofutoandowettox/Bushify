@@ -3,28 +3,7 @@ import io,sys,zlib,struct
 from collections import Counter
 from pathlib import Path
 
-def read_chunk(raw):
-    f=io.BytesIO(raw)
-    def number(n):
-        return int.from_bytes(f.read(n),"big",signed=True)
-    def string():
-        return f.read(int.from_bytes(f.read(2),"big"))
-    def tag(t):
-        if 1<=t<=6: return number((1,2,4,8,4,8)[t-1])
-        if t==8: return string()
-        if t==9:
-            subtype=number(1)
-            return [tag(subtype) for _ in range(number(4))]
-        if t==10:
-            obj={}
-            while subtype:=number(1):
-                key=string()
-                obj[key]=tag(subtype)
-            return obj
-        return f.read(number(4)*{7:1,11:4,12:8}[t])
-    assert number(1)==10
-    string()
-    return tag(10)
+from chunk_data import read_chunk
 
 halves={}
 foliage={}

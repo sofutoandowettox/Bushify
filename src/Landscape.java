@@ -20,10 +20,12 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
         var w=ctx.level();
+        if(Connector.protectedSite(w,ctx.origin())) return false;
         var r=ctx.random();
         int x=ctx.origin().getX() & ~15,z=ctx.origin().getZ() & ~15;
+        if(!late && w.getLevel().dimension()!=net.minecraft.world.level.Level.OVERWORLD) return false;
         if(!late && Countryside.RELIEF.get()==0) return false;
-        if(late && !Countryside.TRAILS.get() && !Countryside.GLADES.get()) return false;
+        if(late && !Countryside.LANES.get() && !Countryside.TRAILS.get() && !Countryside.GLADES.get() && !Countryside.MOSAIC.get()) return false;
         var plan=new FieldPlan(w.getSeed(),x,z,Countryside.CHANCE.get(),Countryside.SIZE.get(),Countryside.FREQUENCY.get());
 
         for(var s:w.getChunk(x>>4,z>>4).getAllReferences().keySet())
@@ -33,10 +35,19 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
         var b=w.getBiome(c);
         boolean nearFarm=plan.active && b.is(Countryside.FARMS)
                 && Math.abs(plan.cx-x-8)<plan.width+24 && Math.abs(plan.cz-z-8)<plan.length+24;
+        if(late && Downs.eligible(b,c.getY(),w.getSeaLevel()) && Downs.district(w.getSeed(),x+8,z+8)) return false;
         if(late){
-            if(nearFarm || !b.is(LAND) || b.is(BiomeTags.IS_RIVER)) return false;
-            return finish(w,r,c,b.is(Habitat.WOODS) || b.is(Habitat.JUNGLE));
+            if(nearFarm || !(b.is(LAND) || b.is(Countryside.FARMS))) return false;
+            if(b.is(BiomeTags.IS_RIVER)) return Countryside.MOSAIC.get() && Mosaic.bank(w,r,c);
+            boolean woods=b.is(Habitat.WOODS) || b.is(Habitat.JUNGLE);
+            boolean route=Countryside.LANES.get() && !woods && CountryLane.place(w,c);
+            return route || finish(w,r,c,woods);
         }
+        if(!nearFarm && b.is(LAND) && !b.is(BiomeTags.IS_OCEAN) && !b.is(BiomeTags.IS_BEACH)
+                && !b.is(BiomeTags.IS_RIVER) && !b.is(Habitat.DRY) && c.getY()>=w.getSeaLevel()+5
+                && Cascade.place(w,x,z)) return true;
+        if(Connector.EXTERNAL) return false;
+        if(b.is(BiomeTags.IS_MOUNTAIN) || b.is(BiomeTags.IS_BEACH)) return false;
         int chance=Countryside.RELIEF.get();
         boolean changed=sculpt(w,x,z,plan,new ReliefPlan(w.getSeed(),x,z,chance));
         if(!nearFarm && Countryside.WATER.get() && b.is(LAND) && !b.is(BiomeTags.IS_RIVER)
@@ -189,10 +200,78 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
         return true;
     }
 
+    private static boolean outcrop(WorldGenLevel w,RandomSource r,BlockPos c,boolean forest){
+        var climate=Connector.sample(w,c);
+        boolean rocky=Ecosystem.at(w.getBiome(c))==Ecosystem.ALPINE || climate.rugged()>.34 || climate.inland()<-.13 || c.getY()>w.getSeaLevel()+44;
+        if(!rocky && !forest) return false;
+        int x=c.getX()+r.nextInt(7)-3,z=c.getZ()+r.nextInt(7)-3;
+        var center=ground(w,x,z);
+        if(center==null) return false;
+        boolean changed=false;
+        for(int dx=-2;dx<=2;dx++) for(int dz=-2;dz<=2;dz++){
+            int d=dx*dx+dz*dz;
+            if(d>5 || r.nextInt(8)<d) continue;
+            var p=ground(w,x+dx,z+dz);
+            if(p==null || Math.abs(center.getY()-p.getY())>1 || !solid(w,p) || !solid(w,p.below())
+                    || !w.isEmptyBlock(p.above()) || !w.isEmptyBlock(p.above(2)) || Woodland.bank(w,p.above())) continue;
+            if(rocky && d<=2){
+                Block stone=w.getBlockState(p).is(Blocks.GRANITE)?Blocks.GRANITE:Blocks.ANDESITE;
+                set(w,p.above(),stone);
+                if(d==0) set(w,p.above(2),stone);
+                changed=true;
+            }else if(forest && Woodland.soil(w.getBlockState(p)) && climate.cover()>.42){
+                set(w,p,climate.cold()?Blocks.PODZOL:Blocks.COARSE_DIRT);
+                if(climate.moisture()>.52 && r.nextBoolean()) set(w,p.above(),Blocks.MOSS_CARPET);
+                changed=true;
+            }
+        }
+        return changed;
+    }
+
+    // Follow steep exposed slopes with discontinuous runs of bedrock and loose stone.
+    // Read all elevations before writing, and never reach outside the decorated chunk.
+    private static boolean talus(WorldGenLevel w,BlockPos c){
+        int x=c.getX()&~15,z=c.getZ()&~15;
+        long seed=w.getSeed()^0x7d16b35aL;
+        if(Connector.noise(seed,x+8,z+8,46)<.28) return false;
+        int[] h=new int[256];
+        for(int i=0;i<256;i++)
+            h[i]=w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x+(i&15),z+(i>>4))-1;
+        boolean changed=false;
+        for(int i=0;i<256;i++){
+            int u=i&15,v=i>>4,y=h[i];
+            if(y<w.getSeaLevel()+5 || y+2>=w.getMaxBuildHeight()) continue;
+            int rise=0;
+            for(int j:new int[]{i-Math.min(4,u),i+Math.min(4,15-u),
+                i-16*Math.min(4,v),i+16*Math.min(4,15-v)}){
+                if(h[j]>=y+3 && h[j]<=y+12 && solid(w,new BlockPos(x+(j&15),h[j],z+(j>>4))))
+                    rise=Math.max(rise,h[j]-y);
+            }
+            if(rise<3) continue;
+            var p=new BlockPos(x+u,y,z+v);
+            if(!solid(w,p) || !solid(w,p.below()) || !w.isEmptyBlock(p.above())
+                || w.getHeight(Heightmap.Types.MOTION_BLOCKING,x+u,z+v)>y+1) continue;
+            double patch=Connector.noise(seed,x+u,z+v,46)*.62+Connector.noise(~seed,x+u,z+v,9)*.38;
+            if(patch<(rise>=5?.46:.59)) continue;
+            int roll=Math.floorMod(FieldPlan.mix(seed^(x+u)*73428767L^(z+v)*912931L),100);
+            if(roll>=82) continue;
+            Block rock=rise>=5?(roll<52?Blocks.STONE:Blocks.ANDESITE)
+                :(roll<30?Blocks.GRAVEL:roll<67?Blocks.ANDESITE:Blocks.COBBLESTONE);
+            changed|=w.setBlock(p,rock.defaultBlockState(),2);
+        }
+        return changed;
+    }
+
     private static boolean finish(WorldGenLevel w,RandomSource r,BlockPos c,boolean forest){
         boolean changed=false;
-        if(Countryside.TRAILS.get() && forest) changed=trail(w,c);
-        if(!Countryside.GLADES.get() || r.nextInt(4)!=0) return changed;
+        if(Countryside.MOSAIC.get()){
+            changed=Mosaic.place(w,r,c,forest);
+            if(Connector.LIVING && Countryside.GLADES.get()) changed|=talus(w,c);
+        }
+        if(Countryside.TRAILS.get() && forest) changed|=trail(w,c);
+        if(!Countryside.GLADES.get()) return changed;
+        if(r.nextDouble()<.2*Ecosystem.at(w.getBiome(c)).rock) changed|=outcrop(w,r,c,forest);
+        if(r.nextInt(4)!=0) return changed;
         int radius=3+r.nextInt(4);
         int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE,open=0;
         var patch=new ArrayList<BlockPos>();
@@ -212,6 +291,7 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
         boolean glade=high-low<3;
         if(glade && !forest) return changed;
         boolean scree=!glade && high-low>=5 && r.nextBoolean();
+        var region=Ecosystem.at(w.getBiome(c));
         Block bloom=switch(r.nextInt(5)){
             case 0 -> Bushify.LUPINE.get();
             case 1 -> Bushify.BUTTERCUP.get();
@@ -222,6 +302,7 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
         for(var p:patch){
             int dx=p.getX()-c.getX(),dz=p.getZ()-c.getZ();
             if(scree){
+                if(Connector.WATER && Woodland.bank(w,p.above())) continue;
                 if(!w.isEmptyBlock(p.above()) || !solid(w,p.below()) || r.nextInt(100)>=55) continue;
                 set(w,p,r.nextInt(3)==0?Blocks.GRAVEL:Blocks.ANDESITE);
                 if(r.nextInt(6)==0) set(w,p.above(),Blocks.COBBLESTONE_SLAB);
@@ -236,7 +317,18 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
                     continue;
                 }
                 if(r.nextInt(100)>=(glade?32:44)) continue;
-                var flower=(r.nextInt(5)==0?Bushify.CLOVER.get():bloom).defaultBlockState();
+                Block preferred=switch(region){
+                    case TUNDRA -> Bushify.GRASS.get();
+                    case JAPANESE -> Bushify.BELL.get();
+                    case TROPICAL -> Bushify.BROMELIAD.get();
+                    case STEPPE -> Bushify.FEATHER.get();
+                    case KARELIAN -> Bushify.GRASS.get();
+                    case BIRCH -> Bushify.BELL.get();
+                    case MEDITERRANEAN -> Bushify.LUPINE.get();
+                    case PASTURE -> Bushify.CLOVER.get();
+                    default -> bloom;
+                };
+                var flower=(region!=Ecosystem.TUNDRA && r.nextInt(5)==0?bloom:preferred).defaultBlockState();
                 if(flower.canSurvive(w,p.above())) changed|=w.setBlock(p.above(),flower,2);
             }
         }

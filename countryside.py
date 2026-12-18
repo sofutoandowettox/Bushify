@@ -56,6 +56,11 @@ def landscape(put):
         "regions_unexplored:clover_plains","regions_unexplored:grassland",
         "regions_unexplored:prairie","regions_unexplored:glistering_meadow",
         "regions_unexplored:flower_fields","regions_unexplored:orchard"]
+    put(data+"tags/worldgen/biome/english_downs",{"values":[
+        "minecraft:plains","minecraft:sunflower_plains","minecraft:meadow",
+        *({"id":v,"required":False} for v in ["regions_unexplored:clover_plains",
+            "regions_unexplored:grassland","regions_unexplored:orchard","natures_spirit:marigold_meadows",
+            "natures_spirit:carnation_fields"])]})
     put(data+"tags/worldgen/biome/countryside",{"values":[
         "minecraft:plains","minecraft:sunflower_plains","minecraft:meadow",
         *({"id":v,"required":False} for v in optional)]})

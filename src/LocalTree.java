@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.*;
 record LocalTree(Block log, Block leaves, boolean pine) {
     static LocalTree at(WorldGenLevel w,BlockPos p) {
         var b=w.getBiome(p);
-        if(b.is(Biomes.BIRCH_FOREST) || b.is(Biomes.OLD_GROWTH_BIRCH_FOREST))
+        if(Ecosystem.at(b)==Ecosystem.BIRCH || b.is(Biomes.BIRCH_FOREST) || b.is(Biomes.OLD_GROWTH_BIRCH_FOREST))
             return new LocalTree(Blocks.BIRCH_LOG,Blocks.BIRCH_LEAVES,false);
         if(b.is(Biomes.CHERRY_GROVE)) return new LocalTree(Blocks.CHERRY_LOG,Blocks.CHERRY_LEAVES,false);
         if(b.is(Biomes.DARK_FOREST)) return new LocalTree(Blocks.DARK_OAK_LOG,Blocks.DARK_OAK_LEAVES,false);

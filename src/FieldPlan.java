@@ -25,7 +25,7 @@ public final class FieldPlan {
         paddock=(int)((salt>>>28)%4);
         phase=((salt>>>8)&255)*0.02454;
     }
-    static long mix(long v) {
+    public static long mix(long v) {
         v=(v^(v>>>30))*0xbf58476d1ce4e5b9L;
         v=(v^(v>>>27))*0x94d049bb133111ebL;
         return v^(v>>>31);

@@ -51,12 +51,12 @@ def decorate(jar,put,languages):
          ("natures_spirit",["fir","sugi","redwood","frosty_fir","frosty_redwood"]),
          ("regions_unexplored",["pine","redwood"])] for leaf in names)]})
     put(data+"tags/worldgen/biome/landscapes",{"values":[
-        "#bushify:woodlands","#bushify:meadows","#bushify:savannas","#bushify:jungles"]})
-    for key,step in [("relief","underground_decoration"),("wild_paths","top_layer_modification")]:
+        "#bushify:countryside","#bushify:regional","#minecraft:is_mountain","#minecraft:is_beach","minecraft:stony_shore","#bushify:woodlands","#bushify:meadows","#bushify:savannas","#bushify:jungles"]})
+    for key,step in [("relief","underground_decoration"),("wild_paths","top_layer_modification"),("village_roads","top_layer_modification")]:
         put(data+"worldgen/configured_feature/"+key,{"type":"bushify:"+key,"config":{}})
         put(data+"worldgen/placed_feature/"+key,{"feature":"bushify:"+key,"placement":[]})
         put(data+"neoforge/biome_modifier/"+key,{"type":"neoforge:add_features",
-            "biomes":"#bushify:landscapes","features":"bushify:"+key,"step":step})
+            "biomes":"#minecraft:is_overworld" if key=="village_roads" else "#bushify:landscapes","features":"bushify:"+key,"step":step})
     put(data+"worldgen/configured_feature/forest_arch",{"type":"bushify:forest_arch","config":{}})
     put(data+"worldgen/placed_feature/forest_arch",{"feature":"bushify:forest_arch","placement":[]})
     put(data+"neoforge/biome_modifier/forest_arch",{"type":"neoforge:add_features",
@@ -75,11 +75,12 @@ def decorate(jar,put,languages):
         "jungles":["#minecraft:is_jungle","natures_spirit:tropical_woods","regions_unexplored:rainforest"],
         "savannas":["minecraft:savanna","minecraft:savanna_plateau","minecraft:windswept_savanna","natures_spirit:oak_savanna","natures_spirit:arid_savanna",
             "regions_unexplored:baobab_savanna"],
-        "wetlands": ["minecraft:swamp","minecraft:mangrove_swamp","minecraft:river",
+        "wetlands": ["#minecraft:is_river","regions_unexplored:fen","regions_unexplored:bayou","minecraft:swamp","minecraft:mangrove_swamp","minecraft:river",
             "natures_spirit:marsh","natures_spirit:bamboo_wetlands","natures_spirit:lush_river",
             "natures_spirit:prairie_river","regions_unexplored:marsh","regions_unexplored:muddy_river",
             "regions_unexplored:tropical_river"],
-        "meadows":["minecraft:plains","minecraft:sunflower_plains","minecraft:meadow","minecraft:flower_forest",
+        "meadows":["natures_spirit:alpine_highlands","natures_spirit:heather_fields","natures_spirit:blooming_highlands",
+            "regions_unexplored:clover_plains","regions_unexplored:highland_fields","minecraft:plains","minecraft:sunflower_plains","minecraft:meadow","minecraft:flower_forest",
             "natures_spirit:marigold_meadows","natures_spirit:carnation_fields","natures_spirit:lavender_fields",
             "regions_unexplored:flower_fields","regions_unexplored:glistering_meadow","regions_unexplored:grassland"],
         "drylands":["minecraft:savanna","minecraft:savanna_plateau","minecraft:windswept_savanna",
@@ -88,7 +89,7 @@ def decorate(jar,put,languages):
     for group,ids in groups.items():
         put(data+"tags/worldgen/biome/"+group,{"values":[v if v.startswith(("minecraft:","#minecraft:")) else
             {"id":v,"required":False} for v in ids]})
-    put(data+"tags/worldgen/biome/habitats",{"values":["#bushify:"+k for k in [*groups,"woodlands"]]})
+    put(data+"tags/worldgen/biome/habitats",{"values":["#bushify:"+k for k in [*groups,"woodlands","regional"]]})
     put(data+"worldgen/configured_feature/habitat",{"type":"bushify:habitat","config":{}})
     put(data+"worldgen/placed_feature/habitat",{"feature":"bushify:habitat","placement":[
         {"type":"minecraft:count","count":6},{"type":"minecraft:in_square"},

@@ -96,6 +96,10 @@ public final class Bushify {
     }
 
     public Bushify(IEventBus bus, net.neoforged.fml.ModContainer container) {
+        ForestStand.register(bus);
+        Connector.report();
+        bus.addListener(Connector::terrainPack);
+        FEATURES.register("village_roads", VillageRoads::new);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, Countryside.CONFIG);
         FEATURES.register("countryside", Countryside::new);
         ITEMS.registerSimpleBlockItem(BOUGH);
@@ -150,11 +154,14 @@ public final class Bushify {
 
         public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
             var world = ctx.level();
+        if(Connector.protectedSite(world,ctx.origin())) return false;
             var rand = ctx.random();
             var center = ctx.origin();
             var biome = world.getBiome(center);
+            var climate=Connector.sample(world,center);
+            if(rand.nextDouble()>climate.cover()*Ecosystem.at(biome).brush) return false;
             boolean river = biome.is(BiomeTags.IS_RIVER);
-            boolean cool = biome.is(BiomeTags.IS_TAIGA) || biome.value().getBaseTemperature() < 0.6F;
+            boolean cool = climate.cold() || biome.is(BiomeTags.IS_TAIGA);
             // Keep each patch coherent, leaving room between the tall plants.
             int kind = rand.nextInt(10);
             Block canopy = kind < 3 ? (rand.nextInt(3)==0 ? WHITE.get() : PINK.get())
@@ -169,6 +176,7 @@ public final class Bushify {
                 if (radius > 10 || rand.nextInt(12) < radius) continue;
                 int x = center.getX() + (angle % 2 == 0 ? u : v);
                 int z = center.getZ() + (angle % 2 == 0 ? v : u);
+                if(!Connector.inside(center,x,z)) continue;
                 int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
                 if (y <= world.getMinBuildHeight() || y >= world.getMaxBuildHeight()
                         || Math.abs(y-center.getY()) > 2) continue;
@@ -199,6 +207,7 @@ public final class Bushify {
                     plant = canopy != null && rand.nextBoolean() ? LOW.get()
                           : flowering && rand.nextBoolean() ? BLOOM.get() : HIGH.get();
                 }
+                if(radius>=5 && rand.nextBoolean()) plant=Connector.nativePlant(world,pos,climate,plant);
                 var state = plant.defaultBlockState();
                 if (state.canSurvive(world,pos)) placed |= world.setBlock(pos,state,2);
             }

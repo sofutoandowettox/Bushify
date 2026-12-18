@@ -69,7 +69,12 @@ def loot(put,key,conditions,garden=False):
                        "properties":{"age":"7"}}] if garden else [])
     def pool(item,cond,count=1):
         return {"rolls":count,"entries":[{"type":"minecraft:item","name":item}],"conditions":cond}
-    put("data/bushify/loot_table/blocks/"+block,{"type":"minecraft:block","pools":[
+    prefix=""
+    if key=="field_corn":
+        path="data/bushify/loot_table/blocks/"+block
+        put(path,{"type":"minecraft:block","pools":[pool("bushify:field_corn",conditions)]})
+        prefix="packs/corn_delight/"
+    put(prefix+"data/bushify/loot_table/blocks/"+block,{"type":"minecraft:block","pools":[
         pool(seed,conditions),pool(food,ripe),pool(seed,ripe,2 if key=="field_sunflower" else 1)]})
 
 def resources(jar,put,languages,tile):

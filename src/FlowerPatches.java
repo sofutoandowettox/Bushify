@@ -35,6 +35,12 @@ final class FlowerPatches {
     }
     private int index(int x,int z){return (z-z0)*16+x-x0;}
 
+    static Block wildCrop(int index){
+        String id=WILD[Math.floorMod(index,WILD.length)];
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight",id)).orElse(null);
+    }
+
     Block choose(int x,int z,int kind,int density,int roll) {
         int i=index(x,z);
         boolean tulip=kind==2, sunflower=kind==4;
@@ -45,9 +51,7 @@ final class FlowerPatches {
         }
         if(roll>=density*Math.max(0,1-d)) return null;
         if(kind==FieldPlan.VEGETABLES) {
-            String id=WILD[species[i]%WILD.length];
-            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight",id)).orElse(null);
+            return Connector.FARMERS ? wildCrop(species[i]) : Bushify.YARROW.get();
         }
         return switch(species[i]%10) {
             case 0,1 -> Bushify.CLOVER.get();
